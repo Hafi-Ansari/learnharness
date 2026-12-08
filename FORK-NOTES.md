@@ -2,7 +2,7 @@
 
 This branch exists only in this fork. It carries one bug fix that upstream has not merged yet. Read this before updating, rebasing or deleting the branch.
 
-Written 2026-11-13 on top of upstream v0.6.1. Last rebased 2026-11-25 onto upstream `main` at v0.7.0 (`069a6a1`).
+Written 2026-11-13 on top of upstream v0.6.1. Last rebased 2026-12-07 onto upstream `main` at v0.8.0 (`99fe219`).
 
 ## The bug
 
@@ -21,6 +21,7 @@ Upstream tracking:
 - Issues: [#482](https://github.com/amosblomqvist/learnharness/issues/482) (the exact bug), [#455](https://github.com/amosblomqvist/learnharness/issues/455), [#628](https://github.com/amosblomqvist/learnharness/issues/628), [#618](https://github.com/amosblomqvist/learnharness/issues/618)
 - Fix this branch ports: [PR #480](https://github.com/amosblomqvist/learnharness/pull/480) by kocendavid, still open and unreviewed as of 2026-11-25
 - A different, complementary approach, not included here: [PR #678](https://github.com/amosblomqvist/learnharness/pull/678)
+- Related but not the same, merged upstream in v0.8.0: [PR #972](https://github.com/amosblomqvist/learnharness/pull/972). It turns an empty reply that stopped at the output limit (`stopReason: "length"`) into a retryable error, through `guardEmptyLengthStream` in `teacher-agent.ts`. It does not touch empty replies with `stopReason: "stop"`, which is this bug, so the branch is still needed. The two coexist: #972 wraps `streamFn`, this branch works in `finishTurn` and the next-turn hook.
 
 ## What the branch changes
 
@@ -46,7 +47,7 @@ Behaviour after the fix:
 
 v0.6 already defined `prepareNextTurnWithContext` in `teacher-agent.ts`, to deliver side-question updates (`opts.contextUpdates`). PR #480 defines the same hook for its reminder. An object can only have one, so this port **combines them into a single hook**: side-question updates first, then the reminder when it applies. If a future upstream change touches that hook, keep both behaviours.
 
-The other conflicts were "keep both sides" merges.
+The other conflicts were "keep both sides" merges. On v0.8.0 the only conflict was in `src/core/native-messages.ts`: upstream added `trailingToolResultStart` and `probeHandoffOwed` where this branch adds `isEmptyAssistantCompletion`. All three are kept.
 
 ## What it does not fix
 
@@ -56,6 +57,14 @@ The other conflicts were "keep both sides" merges.
 - Each recovered stall still costs one wasted model call plus the follow-up.
 
 ## Verification status
+
+After the rebase onto v0.8.0, run on Windows, 2026-12-07:
+
+- `npm run typecheck`: clean (upstream moved the Pi libraries from 1.5.2 to 1.7.0; no changes needed here).
+- ESLint on the changed files: clean.
+- The three touched suites plus upstream's `tests/length-stop-reason.test.ts` (#972): 117 of 117 pass.
+- The combined `prepareNextTurnWithContext` hook survived the rebase, next to upstream's `guardEmptyLengthStream` wrapper.
+- Not rerun on v0.8.0: the full suite.
 
 After the rebase onto v0.7.0, run on macOS, Node 26.13.0, 2026-11-25:
 
@@ -76,7 +85,7 @@ Earlier, on v0.6.1, run on Windows, Node 26.12.1, 2026-11-13:
 To rerun the focused tests:
 
 ```sh
-NODE_ENV=test npx tsx --test tests/chatgpt-request-cycle.test.ts tests/retry-failed-turn.test.ts tests/chat-flow.test.ts
+NODE_ENV=test npx tsx --test tests/chatgpt-request-cycle.test.ts tests/retry-failed-turn.test.ts tests/chat-flow.test.ts tests/length-stop-reason.test.ts
 ```
 
 Before running the full suite, read the "Checks" section of `docs/development.md`. Set `LH_DATA_DIR` to a throwaway folder for the run so no test can touch real learning data.
